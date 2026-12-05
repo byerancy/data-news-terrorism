@@ -1,0 +1,17 @@
+# macOS
+.DS_Store
+
+# JetBrains IDE
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# 编辑器临时文件
+*.swp
+*~
+.vscode/
+
+# 本地预览服务器日志
+*.log

@@ -1,0 +1,342 @@
+/* ==========================================================================
+   暗流：恐怖网络的诞生
+   布局：左 70% 网络图 + 右 30% 滚动正文；窄屏（<900px）改为上下单栏
+   ========================================================================== */
+
+:root {
+  --brand: #fd6585;
+  --brand-dark: #e04a6c;
+  --bg: #eeece3;
+  --panel: #fdfefc;
+  --text: #565656;
+  --muted: #8a8a8a;
+  --link: #999;
+  --border: #e2dfd4;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- 整体布局 ---------- */
+
+.layout {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ---------- 左侧：网络图 + 地图 ---------- */
+
+.stage {
+  position: relative;
+  flex: 1 1 70%;
+  min-width: 0;
+  height: 100%;
+}
+
+#network {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#network:active { cursor: grabbing; }
+
+.links line {
+  stroke: var(--link);
+  stroke-opacity: 0.8;
+}
+
+.nodes circle {
+  stroke: #fff;
+  stroke-width: 1.5px;
+  cursor: pointer;
+}
+
+/* 左上角小地图。
+   必须显式抬高层级：#network 是静态定位的 SVG，节点会扩散到左上角盖住地图。 */
+.map-card {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  z-index: 2;
+  width: 200px;
+  padding: 6px 6px 2px;
+  background: rgba(253, 254, 252, 0.9);
+  border-radius: 8px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
+  pointer-events: none;
+}
+
+.map-card svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.map-card .map-land {
+  fill: #dedbd0;
+  stroke: none;
+}
+
+.map-card .map-dot {
+  fill: var(--brand);
+  fill-opacity: 0.8;
+}
+
+.map-card__caption {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  min-height: 20px;
+}
+
+.map-card__caption a {
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--muted);
+}
+
+.map-card__caption a:hover { color: var(--brand); }
+
+/* ---------- 年份滑块 ---------- */
+
+.yearbar {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  z-index: 3;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px;
+  background: rgba(253, 254, 252, 0.94);
+  border-radius: 26px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  font-size: 13px;
+  color: var(--text);
+  max-width: calc(100% - 24px);
+}
+
+.yearbar__label { white-space: nowrap; color: var(--muted); }
+
+.yearbar__value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--brand);
+  font-variant-numeric: tabular-nums;
+  min-width: 4ch;
+  text-align: center;
+}
+
+.yearbar__range { flex: 1 1 260px; min-width: 120px; accent-color: var(--brand); }
+
+.yearbar__play {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.yearbar__play:hover { background: var(--brand-dark); }
+
+.yearbar__stat {
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 右上角操作按钮 ---------- */
+
+.actions {
+  position: absolute;
+  right: 20px;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+}
+
+.action {
+  width: 100px;
+  height: 40px;
+  border: none;
+  border-bottom-left-radius: 10px;
+  border-bottom-right-radius: 10px;
+  background: var(--brand);
+  color: #fff;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.action:hover { background: var(--brand-dark); }
+
+/* 操作提示条 */
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 56px;
+  z-index: 4;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 24px));
+  padding: 12px 16px;
+  background: rgba(40, 40, 40, 0.9);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.7;
+  border-radius: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.toast.is-visible { opacity: 1; }
+
+/* ---------- 右侧：正文 ---------- */
+
+.article {
+  flex: 0 0 30%;
+  max-width: 30%;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--panel);
+  padding: 0 0 24px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.article__title {
+  margin: 0;
+  padding: 20px 20px 8px;
+  text-align: center;
+  font-size: 26px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.article__meta {
+  margin: 0;
+  padding: 0 20px 8px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 28px;
+}
+
+.article__heading {
+  margin: 0;
+  padding: 16px 20px 4px;
+  text-align: center;
+  font-size: 18px;
+  line-height: 28px;
+}
+
+.article p {
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 15px;
+  line-height: 28px;
+  text-align: justify;
+}
+
+.article__source { text-align: left; }
+
+.article__figure { padding: 8px 20px; }
+
+.article__figure canvas { max-width: 100%; }
+
+.article__qr {
+  margin: 0;
+  padding: 0;
+  text-align: center;
+}
+
+.article__qr img { width: 120px; height: 120px; }
+
+/* 正文内的交互标记 */
+.high {
+  border-radius: 10px;
+  padding: 4px 6px;
+  background-color: var(--brand);
+  color: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.imp { border-bottom: 3px solid var(--brand); }
+
+.link {
+  color: var(--brand);
+  text-decoration: none;
+}
+
+.link:hover { text-decoration: underline; }
+
+/* ---------- 窄屏：上下单栏 ---------- */
+
+@media (max-width: 900px) {
+  .layout {
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+
+  .stage {
+    flex: none;
+    height: 62vh;
+    min-height: 380px;
+  }
+
+  .article {
+    flex: none;
+    max-width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .map-card { width: 132px; padding: 4px 4px 1px; }
+  .map-card__caption { font-size: 11px; }
+
+  .actions { right: 8px; }
+  .action { width: 78px; height: 34px; font-size: 12px; }
+
+  .yearbar {
+    bottom: 10px;
+    padding: 8px 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .yearbar__stat { display: none; }
+
+  .article__title { font-size: 21px; }
+}
