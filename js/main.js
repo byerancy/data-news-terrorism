@@ -27,6 +27,7 @@ function showToast(el, html, ms = 6000) {
 async function main() {
   const networkSvg = $('#network');
   const mapSvg = $('#map');
+  const mapCanvas = $('#map-dots');
   const mapCaption = $('#map-caption');
   const yearRange = $('#year-range');
   const yearValue = $('#year-value');
@@ -37,7 +38,7 @@ async function main() {
   const network = createNetwork(networkSvg, {
     onSelectOrg: (name) => map.show(name)
   });
-  const map = createMap(mapSvg, mapCaption);
+  const map = createMap(mapSvg, mapCanvas, mapCaption);
 
   function updateStat() {
     const s = network.stats();
@@ -65,6 +66,9 @@ async function main() {
     );
     return;
   }
+
+  // 默认呈现全球视图：45,022 个袭击地点的整体分布
+  map.show(null);
 
   if (yearRange) {
     yearRange.min = String(MIN_YEAR);

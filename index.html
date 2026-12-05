@@ -17,7 +17,10 @@
         <svg id="network"></svg>
 
         <div class="map-card">
-            <svg id="map"></svg>
+            <div class="map-card__frame">
+                <svg id="map"></svg>
+                <canvas id="map-dots"></canvas>
+            </div>
             <p class="map-card__caption" id="map-caption"></p>
         </div>
 
@@ -59,17 +62,17 @@
         <p>
             世界从未有过彻底的和平。2001年发生在美国的<span class="high" data-org="Al-Qaida">911恐怖袭击</span>举世震惊，犹在眼前；而近年来乌鲁木齐七五事件、昆明火车站暴力恐怖袭击等一系列事件，也打破了中国的平静；难民潮涌入欧洲，极端宗教分子攻击无辜人民，也让欧洲大陆疑云密布。
 
-            <span class="article__figure" style="display:block"><canvas id="chart1"></canvas></span>
+            <span class="article__figure"><canvas id="chart1"></canvas></span>
 
             自1970年起，全世界已经发生了超过170000起恐怖袭击，造成了至少380000人死亡。其中，绝大部分的恐怖袭击都是由一个组织或极端分子发动，少部分恐怖袭击则由至少两个恐怖组织发动。
 
-            <span class="article__figure" style="display:block"><canvas id="chart2"></canvas></span>
+            <span class="article__figure"><canvas id="chart2"></canvas></span>
 
             在1998年之前，平均每100起恐怖袭击中，只有不到1起是由恐怖组织联合发动的；1998年之后，恐怖组织则开始选择合作，每100起恐怖袭击中，最多有超过4起是由多个恐怖组织联合发动的。<span class="imp">这说明恐怖活动进入了新形态，恐怖组织的合作将提高其袭击范围与强度，同时也加大了将其歼灭的难度。</span>
 
-            <span class="article__figure" style="display:block"><canvas id="chart3"></canvas></span>
+            <span class="article__figure"><canvas id="chart3"></canvas></span>
 
-            <span class="article__figure" style="display:block"><canvas id="chart4"></canvas></span>
+            <span class="article__figure"><canvas id="chart4"></canvas></span>
 
             由上面两幅折线图可以看出，<span class="imp">恐怖组织合作发动的恐怖袭击，其成功率和造成的死亡人数，都远高于单一恐怖组织发动的恐怖袭击。</span>这意味着，恐怖组织为了宣扬其极端思想，很可能在未来越来越多地联合发动袭击，造成更大的不稳定。
 
