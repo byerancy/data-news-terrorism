@@ -11,6 +11,7 @@
 import { createNetwork, MIN_YEAR, MAX_YEAR, DEFAULT_YEAR } from './network.js';
 import { createMap } from './map.js';
 import { initCharts } from './charts.js';
+import { loadArticle } from './article.js';
 
 const PLAY_INTERVAL = 900; // 播放时每年间隔（毫秒）
 
@@ -34,6 +35,7 @@ async function main() {
   const yearStat = $('#year-stat');
   const playBtn = $('#year-play');
   const toast = $('#toast');
+  const articleEl = $('#article');
 
   const network = createNetwork(networkSvg, {
     onSelectOrg: (name) => map.show(name)
@@ -53,6 +55,18 @@ async function main() {
     if (yearValue) yearValue.textContent = String(network.getYear());
     updateStat();
   }
+
+  // ---------- 正文 ----------
+  // 与数据并行加载；正文失败不阻塞网络图与地图，只在正文区给出提示。
+  const articleReady = articleEl
+    ? loadArticle(articleEl).catch((err) => {
+        console.error(err);
+        articleEl.innerHTML =
+          '<p class="article__loading">正文加载失败。若是直接双击打开的 index.html，' +
+          '请改用本地服务器访问（见 README）。</p>';
+        return { chartIds: [] };
+      })
+    : Promise.resolve({ chartIds: [] });
 
   // ---------- 数据加载 ----------
   try {
@@ -78,7 +92,9 @@ async function main() {
   if (yearValue) yearValue.textContent = String(DEFAULT_YEAR);
   updateStat();
 
-  initCharts(['chart1', 'chart2', 'chart3', 'chart4']);
+  // 图表 id 来自正文里的 {{chart:xxx}}，不再硬编码
+  const { chartIds } = await articleReady;
+  initCharts(chartIds);
 
   // ---------- 年份滑块 ----------
   if (yearRange) {
@@ -147,7 +163,7 @@ async function main() {
   }
 
   // ---------- 正文联动（事件委托） ----------
-  const article = $('#article');
+  const article = articleEl;
   if (article) {
     article.addEventListener('click', (event) => {
       const target = event.target.closest('.high');

@@ -342,6 +342,20 @@ body {
 
 .article__source { text-align: left; }
 
+/* 正文加载中 / 加载失败的占位提示 */
+.article__loading {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 正文里引用了没有数据定义的图表 */
+.article__figure-error {
+  display: block;
+  padding: 12px 28px;
+  font-size: 13px;
+  color: var(--brand-ink);
+}
+
 .article__figure {
   display: block;
   padding: 12px 28px;

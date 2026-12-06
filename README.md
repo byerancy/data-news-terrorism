@@ -39,19 +39,65 @@ npx serve . -l 8000
 ## 目录结构
 
 ```
-index.html          页面结构与正文（无内联脚本与样式）
+index.html          页面骨架（只有容器，正文由 JS 注入）
+content/article.md  正文全文 ← 改文章只改这里
+content/charts.js   图表定义（标题 / 坐标轴 / 数据）← 改图表只改这里
 css/style.css       全部样式，含 <900px 的移动端单栏布局
 js/main.js          入口：加载数据、绑定事件
+js/article.js       读 article.md，用 marked 渲染成 HTML 注入
 js/network.js       力导向网络图（d3 v7）
 js/map.js           左上角地图（SVG 底图 + canvas 点层）
-js/charts.js        四张折线图（Chart.js v4）
-js/chart-data.js    图表数据，从原 HTML 中抽出的硬编码数组
+js/charts.js        图表渲染器：把 content/charts.js 的定义变成 Chart.js 实例
 data/               网络、地点、世界底图三份 JSON
-vendor/             d3 v7.9.2 与 Chart.js v4.6.2 的本地副本（不依赖 CDN）
+vendor/             d3 v7.9.2 / Chart.js v4.6.2 / marked v18.4.0 的本地副本（不依赖 CDN）
 vercel.json         Vercel 部署配置
 ```
 
 零构建步骤：没有 `package.json`、没有打包器，改完文件直接刷新即可。
+
+## 改内容的工作流
+
+**改文章**：编辑 `content/article.md` → 保存 → 刷新浏览器。没有任何命令要跑。
+
+**改图表数据 / 加新图表**：编辑 `content/charts.js` → 保存 → 刷新。
+
+### article.md 的语法
+
+标准 Markdown 之外加了三样东西：
+
+| 写法 | 效果 |
+|---|---|
+| `==重点文字==` | 红色下划线（重点标注） |
+| `[[Taliban]]` | 可点击的组织名，显示组织名本身 |
+| `[[Taliban\|塔利班组织]]` | 可点击的组织名，显示自定义文字 |
+| `{{chart:chart1}}` | 在这里插入图表，id 对应 `content/charts.js` 里的 key |
+
+另外：
+
+- `# 一级标题` → 文章大标题；`## 二级标题` → 灰色小标题（阅读提示 / 正文 / 结语 …）
+- 一段写一行，段与段之间空一行；**段内换行直接回车**（会变成 `<br>`）
+- 行首的 `1. 2. 3.` 会被 Markdown 当成有序列表，要写成 `1\. 2\. 3\.` 才是纯文本
+- 普通链接 `[文字](url)` 自动补上 `class="link"`、`target="_blank"`、`rel="noopener noreferrer"`
+- 原生 HTML 直接透传，可作为逃生舱写带 class 的结构块（meta / 数据来源 / 二维码这三块就是这么写的）
+
+组织名必须是 `data/nodeslinks.json` 与 `data/attackLocations.json` 里的名字，
+否则点了网络图不放大、地图显示「暂无地点数据」。
+
+### 加一张新图
+
+1. 在 `content/article.md` 里写 `{{chart:chart5}}`
+2. 在 `content/charts.js` 里加一段 `chart5: { ... }`
+3. 刷新
+
+字段说明见 `content/charts.js` 文件头的注释。`data` 数组长度必须与 `labels` 一致。
+
+### 两个取舍
+
+- 正文不在初始 HTML 里，是 JS 加载 `article.md` 后渲染的。好处是改完即生效、无需构建；
+  代价是禁用 JS 时看不到正文、爬虫抓不到正文文字。如果需要 SEO，可以再加一个
+  GitHub Actions 在推送时把 Markdown 预渲染进 `index.html`。
+- 本地预览必须起静态服务器（`file://` 下 `fetch` 会被浏览器拦截）。
+
 
 ## 部署
 
@@ -207,3 +253,27 @@ d3 v7 的 drag 与 zoom 用的都是 mouse 事件（`mousedown`/`mouseup`/`mouse
 - 同一节点 320ms 内两次点击判定为双击 → 删除该组织
 - 单击立即响应，无延迟（不做"等一下看是不是双击"的延迟）
 - 松手在空白处时清掉按下状态，避免残留
+
+## 第五轮改动（2026-12）
+
+### 正文与图表数据从 HTML 里独立出来
+
+**问题**：整篇文章硬编码在 `index.html` 里，改一个字都要在标签堆里翻；
+图表数据是四组散落的数组，和图表配置分在两个文件里，加一张图要同时改三处。
+
+**改法**：
+
+- 正文移到 `content/article.md`，由 `js/article.js` 用 marked 渲染后注入 `#article`。
+  标准 Markdown 之外加了三个语法：`==重点==`（红色下划线）、`[[组织名|显示文字]]`（可点击）、
+  `{{chart:id}}`（图表占位）。原生 HTML 透传作为逃生舱。
+- 图表定义移到 `content/charts.js`，改成「一张图一个对象」，标题 / 坐标轴 / 小数位 / 数据
+  都在一起。`js/charts.js` 变成纯渲染器，正文里出现几个 `{{chart:xxx}}` 就渲染几个。
+- `index.html` 从 134 行降到 57 行，只剩页面骨架。
+- 新增 `vendor/marked.umd.min.js`（v18.4.0，57KB，本地副本）。
+
+**验证**：渲染结果与改动前逐字比对一致（2591 字），13 个可点击组织名、9 处重点下划线、
+4 个图表、2 个链接、6 个小标题全部对得上；上一轮 12 项 + 更早 34 项回归全通过。
+
+**一处布局变化**：原先四张图表是嵌在正文 `<p>` 里的，被 `<p>` 和 `.article__figure`
+各加了一层 28px 内边距，比正文文字多缩进一级。现在图表是独立块，与正文文字左对齐，
+宽度从 319px 变为 375px。
