@@ -27,6 +27,10 @@
  *   6. d3.json 回调写法 → Promise；d3.event → 事件作为回调首参（v7 约定）。
  *   7. 社区配色：d3.schemeCategory20 在 v5 已移除，此处硬编码原版的隐式映射顺序，
  *      保证重构后每个社区的颜色与 2017 年版本一致。
+ *   8. 单击节点不触发：d3.drag() 与 d3.zoom() 都会在 window 捕获阶段对 mouseup 调用
+ *      preventDefault() + stopImmediatePropagation()，浏览器因此不再合成 click / dblclick。
+ *      2017 年原版同样把 drag 和 zoom 挂在这些元素上，所以「点节点 → 左上角地图更新」
+ *      这个功能其实一直是坏的。改用 pointerdown / pointerup 自行判定单击与双击。
  */
 
 /** d3 v4 的 schemeCategory20，v7 已移除 */
@@ -56,6 +60,12 @@ const EDGE_PAD = 6;
 
 /** 新节点 / 新连线的淡入时长（毫秒） */
 const FADE_IN_MS = 350;
+
+/** 指针移动超过这个距离（像素）就算拖动，不算点击 */
+const CLICK_SLOP = 5;
+
+/** 两次点击间隔小于这个时间（毫秒）算双击 */
+const DBL_TAP_MS = 320;
 
 /** 节点半径：累计袭击数，夹在 3–8 之间（原版逻辑） */
 function nodeRadius(d, year) {
@@ -88,6 +98,11 @@ export function createNetwork(svgEl, { onSelectOrg } = {}) {
   let linkSel = null;
   let adjacency = new Map();  // name -> Set(邻居 name)，每次渲染重建
   let size = { width: 0, height: 0 };
+
+  // 点击判定状态。不能用浏览器合成的 click / dblclick ——
+  // d3.drag() 与 d3.zoom() 会把 mouseup 拦掉，click 根本不会派发（见文件头注释第 8 条）。
+  let press = null;           // 按下时的 { name, x, y }
+  let lastTap = null;         // 上一次判定为单击的 { name, t }
 
   const ALL_YEARS = [];
   for (let y = MIN_YEAR; y <= MAX_YEAR; y++) ALL_YEARS.push(String(y));
@@ -291,16 +306,38 @@ export function createNetwork(svgEl, { onSelectOrg } = {}) {
     nodeSel
       .on('mouseover', fade(0.1))
       .on('mouseout', restore)
-      .on('click', function (event, d) {
-        event.stopPropagation();
-        highlight(d.name);
-        if (onSelectOrg) onSelectOrg(d.name);
+      .on('pointerdown', function (event, d) {
+        if (event.button !== 0) return;
+        press = { name: d.name, x: event.clientX, y: event.clientY };
       })
-      .on('dblclick', function (event, d) {
-        event.stopPropagation();
-        event.preventDefault();
-        removeOrg(d.name);
+      .on('pointerup', function (event, d) {
+        const p = press;
+        press = null;
+        if (!p || p.name !== d.name) return;
+        // 移动超过阈值就是拖动，不算点击
+        if (Math.hypot(event.clientX - p.x, event.clientY - p.y) > CLICK_SLOP) return;
+
+        const now = performance.now();
+        const isDouble =
+          lastTap && lastTap.name === d.name && now - lastTap.t < DBL_TAP_MS;
+
+        if (isDouble) {
+          lastTap = null;
+          removeOrg(d.name);
+          return;
+        }
+
+        lastTap = { name: d.name, t: now };
+        selectOrg(d.name);
+      })
+      .on('pointercancel', () => {
+        press = null;
       });
+
+    // 在空白处松手时清掉按下状态，避免残留
+    svg.on('pointerup', () => {
+      press = null;
+    });
 
     // 拖动：直接把节点挪到指针处并保持（没有 simulation 会把它拽回去）
     nodeSel.call(
@@ -324,6 +361,12 @@ export function createNetwork(svgEl, { onSelectOrg } = {}) {
       .transition().duration(FADE_IN_MS).style('opacity', 1);
 
     return { nodes: nodes.length, links: links.length };
+  }
+
+  /** 单击节点：高亮合作关系，并通知外部（地图）切换到该组织 */
+  function selectOrg(orgName) {
+    highlight(orgName);
+    if (onSelectOrg) onSelectOrg(orgName);
   }
 
   /** 淡出与指定组织无关的节点和连线 */
